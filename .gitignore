@@ -1,0 +1,12 @@
+# Never commit live bot tokens or local secrets
+.env
+.env.local
+
+# Python cache
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Keep the large source PDF local (not needed by the bot at runtime)
+*.pdf

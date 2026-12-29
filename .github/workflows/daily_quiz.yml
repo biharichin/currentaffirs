@@ -1,0 +1,62 @@
+name: Daily Current Affairs Telegram Quiz
+
+on:
+  schedule:
+    # 02:05 UTC == 07:35 AM IST (India Standard Time is UTC+5:30)
+    - cron: "5 2 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Test run without sending messages or advancing state"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-telegram-quiz
+  cancel-in-progress: false
+
+jobs:
+  send-quiz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Send daily 20 sequential MCQs
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_IDS: ${{ secrets.TELEGRAM_CHAT_IDS }}
+          BATCH_SIZE: "20"
+          SEND_NOTES: "true"
+          REPEAT_DONE_MESSAGE: "false"
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: python send_daily.py
+
+      - name: Save updated progress (state.json)
+        if: ${{ (github.event.inputs.dry_run || 'false') != 'true' }}
+        run: |
+          if git diff --quiet data/state.json; then
+            echo "No state change to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/state.json
+          git commit -m "chore: advance daily quiz state [skip ci]"
+          git push
